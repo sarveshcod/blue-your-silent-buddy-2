@@ -300,9 +300,89 @@ button {
    CHAT SCREEN
 ========================= */
 
+/* =========================
+   CHAT SCREEN — GENTLE OCEAN WAVES
+========================= */
+
 .chat-screen {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
-  background: linear-gradient(180deg, #f1f8fc, #e8f4fa);
+  background: linear-gradient(
+    180deg,
+    #eaf8fc 0%,
+    #dff3f8 45%,
+    #d2edf5 100%
+  );
+  overflow: hidden;
+}
+
+/* Soft moving water layers */
+.chat-screen::before,
+.chat-screen::after {
+  content: "";
+  position: absolute;
+  left: -50%;
+  width: 200%;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: 43%;
+}
+
+/* First gentle wave */
+.chat-screen::before {
+  top: 35%;
+  height: 75%;
+  background: rgba(128, 211, 231, 0.22);
+  animation: blueWaveOne 45s ease-in-out infinite;
+}
+
+/* Second gentle wave */
+.chat-screen::after {
+  top: 48%;
+  height: 70%;
+  background: rgba(91, 183, 215, 0.16);
+  animation: blueWaveTwo 60s ease-in-out infinite;
+}
+
+/* Wave movement */
+@keyframes blueWaveOne {
+  0% {
+    transform: translateX(-8%) rotate(0deg);
+  }
+  50% {
+    transform: translateX(8%) rotate(180deg);
+  }
+  100% {
+    transform: translateX(-8%) rotate(360deg);
+  }
+}
+
+@keyframes blueWaveTwo {
+  0% {
+    transform: translateX(7%) rotate(30deg);
+  }
+  50% {
+    transform: translateX(-7%) rotate(-180deg);
+  }
+  100% {
+    transform: translateX(7%) rotate(-360deg);
+  }
+}
+
+/* Keep chat content above the waves */
+.chat-screen .topbar,
+.chat-screen .chat-content {
+  position: relative;
+  z-index: 1;
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .chat-screen::before,
+  .chat-screen::after {
+    animation: none;
+  }
 }
 
 .chat-screen .topbar {
@@ -1674,4 +1754,200 @@ button {
     width: 50px;
     height: 50px;
   }
+}
+
+/* =========================
+   IMPROVED CHAT WINDOW SIZE
+========================= */
+
+/* Make the chat screen wider */
+.chat-content {
+  width: min(900px, 94%);
+}
+
+/* Give the conversation more room */
+.messages-area {
+  min-height: 320px;
+  max-height: 62vh;
+  padding: 24px;
+  gap: 16px;
+  scroll-behavior: smooth;
+}
+
+/* Make messages slightly more comfortable to read */
+.user-message,
+.blue-message {
+  max-width: 88%;
+  padding: 15px 20px;
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+/* Keep the chat comfortable on tablets */
+@media (max-width: 760px) {
+  .chat-content {
+    width: 94%;
+  }
+
+  .messages-area {
+    min-height: 280px;
+    max-height: 55vh;
+    padding: 16px;
+  }
+
+  .user-message,
+  .blue-message {
+    max-width: 94%;
+    font-size: 15px;
+  }
+}
+
+/* Smaller mobile screens */
+@media (max-width: 480px) {
+  .messages-area {
+    min-height: 250px;
+    max-height: 50vh;
+    padding: 12px;
+  }
+}
+/* EFT TAPPING */
+
+.eft-progress {
+  margin: 24px 0 16px;
+  color: #6b91b5;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.eft-buttons {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.eft-buttons .primary-button {
+  min-width: 180px;
+}
+
+.eft-buttons .text-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   MOOD GARDEN — GROWING MEADOW
+   Soft styling for Blue's new Mood Garden screen
+========================================= */
+
+.inner-screen {
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(219, 242, 222, 0.52), transparent 34%),
+    radial-gradient(ellipse at 88% 30%, rgba(231, 221, 248, 0.38), transparent 32%),
+    linear-gradient(180deg, #f1f8fc 0%, #edf7f1 52%, #f5f8fc 100%);
+}
+
+.inner-screen .feature-content {
+  padding-top: clamp(28px, 5vh, 48px);
+  padding-bottom: 70px;
+}
+
+.inner-screen .feature-content h1 {
+  letter-spacing: -0.7px;
+}
+
+.inner-screen .feature-content > p {
+  line-height: 1.8;
+}
+
+.inner-screen .primary-button {
+  box-shadow: 0 6px 18px rgba(111, 164, 183, 0.13);
+}
+
+.inner-screen .primary-button:focus-visible,
+.inner-screen .text-button:focus-visible {
+  outline: 3px solid #9acbdc;
+  outline-offset: 4px;
+}
+
+.inner-screen .text-button {
+  border-radius: 24px;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.inner-screen .text-button:hover {
+  color: #527b91;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+/* Gentle decorative movement; respects reduced-motion below */
+@keyframes meadowDrift {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.inner-screen .feature-mascot {
+  animation: meadowDrift 4.5s ease-in-out infinite;
+}
+
+@media (max-width: 760px) {
+  .inner-screen .feature-content {
+    padding-top: 28px;
+    padding-bottom: 50px;
+  }
+
+  .inner-screen .feature-content > p {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 480px) {
+  .inner-screen .feature-content {
+    width: 94%;
+    padding-top: 22px;
+  }
+
+  .inner-screen .feature-content h1 {
+    font-size: 30px;
+  }
+
+  .inner-screen .primary-button {
+    max-width: 100%;
+    padding: 12px 18px;
+    line-height: 1.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inner-screen .feature-mascot {
+    animation: none;
+  }
+}
+/* VOICE NOTES */
+
+.mic-button.recording {
+  background: #f6cfd9;
+  color: #8a3b52;
+  animation: micPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes micPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(224, 130, 160, 0.45); }
+  50%      { box-shadow: 0 0 0 9px rgba(224, 130, 160, 0); }
+}
+
+.voice-notice {
+  margin: 10px 0 0;
+  text-align: center;
+  color: #7194a9;
+  font-size: 13px;
+}
+.eft-gif {
+  display: block;
+  width: 280px;
+  max-width: 100%;
+  margin: 25px auto;
+  border-radius: 18px;
 }

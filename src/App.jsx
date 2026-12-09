@@ -1,5 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import './App.css';
+import ArtCorner from './ArtCorner';
+import PlayCorner from './PlayCorner';
+import Affirmation from './Affirmations';
+import BlueCompanion, { getTimeGreeting } from './BlueCompanion';
+import AmbientBackground from './AmbientBackground';
+const CALM_AMBIENT_SCREENS = ['breathing', 'grounding', 'eft', 'art', 'play'];
 
 function BlueMascot({ className = '', isBlinking = false }) {
   return (
@@ -27,6 +33,81 @@ const groundingSteps = [
   { number: 3, title: 'Things you can hear', prompt: 'Listen carefully for three sounds around you.' },
   { number: 2, title: 'Things you can smell', prompt: 'Notice two smells, if you can.' },
   { number: 1, title: 'Something you can taste', prompt: 'Notice one taste in your mouth.' },
+];
+
+const eftSteps = [
+  {
+    title: 'A little preparation',
+    point: 'Side of the hand',
+    gif: '/gif/Side-of-the-hand.gif' ,
+    instruction:
+      'Gently tap the side of your hand. If it feels comfortable, repeat this phrase: Even though I am feeling this way, I can be gentle with myself.',
+    emoji: '🤲',
+  },
+  {
+    title: 'Eyebrow point',
+    point: 'Beginning of the eyebrow',
+    gif: '/gif/Eyebrow-tapping.gif' ,
+    instruction:
+      'Using your fingertips, gently tap the beginning of your eyebrow near the bridge of your nose.',
+    emoji: '🌿',
+  },
+  {
+    title: 'Side of the eye',
+    point: 'Side of the eye',
+    gif: '/gif/Side-of-eye.gif' ,
+    instruction:
+      'Gently tap the bone at the outer corner of your eye. Avoid tapping directly on your eye.',
+    emoji: '🫧',
+  },
+  {
+    title: 'Under the eye',
+    point: 'Under the eye',
+    gif: '/gif/Under-the-eye.gif' ,
+    instruction:
+      'Tap gently on the bone beneath your eye.',
+    emoji: '💙',
+  },
+  {
+    title: 'Under the nose',
+    point: 'Between your nose and upper lip',
+    gif: '/gif/Under-the-nose.gif' ,
+    instruction:
+      'Use a soft touch to tap the area between your nose and upper lip.',
+    emoji: '🌸',
+  },
+  {
+    title: 'Chin point',
+    point: 'The crease between your lower lip and chin',
+    gif: '/gif/Chin-tapping.gif' ,
+    instruction:
+      'Gently tap the small area between your lower lip and chin.',
+    emoji: '🌱',
+  },
+  {
+    title: 'Collarbone point',
+    point: 'Just below the collarbone',
+    gif: '/gif/Collarbone-tapping.gif' ,
+    instruction:
+      'Tap softly just below your collarbone. Keep the touch comfortable.',
+    emoji: '🌼',
+  },
+  {
+    title: 'Under the arm',
+    point: 'A few inches below your armpit',
+    gif: '/gif/Under-the-arm.gif' ,
+    instruction:
+      'Gently tap the side of your body a few inches below your armpit.',
+    emoji: '🪷',
+  },
+  {
+    title: 'Top of the head',
+    point: 'The crown of your head',
+    gif: '/gif/Top-of-the-head.gif',
+    instruction:
+      'If comfortable, gently tap the top of your head.',
+    emoji: '✨',
+  },
 ];
 
 const soundLibrary = [
@@ -101,13 +182,28 @@ function App() {
   const [screen, setScreen] = useState('home');
   const [mode, setMode] = useState('vent');
   const [message, setMessage] = useState('');
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState('');
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
   const [messages, setMessages] = useState([]);
   const [typing, setTyping] = useState(false);
   const messagesEndRef = useRef(null);
   const [celebrating, setCelebrating] = useState(false);
   const [isBlinking, setIsBlinking] = useState(false);
   const [selectedFeeling, setSelectedFeeling] = useState('');
+
+  // MOOD GARDEN: saved locally in this browser
+  const [gardenEntries, setGardenEntries] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('blueMoodGarden')) || [];
+    } catch {
+      return [];
+    }
+  });
   const [groundingStep, setGroundingStep] = useState(0);
+  const [eftStep, setEftStep] = useState(0);
   const [breathing, setBreathing] = useState(false);
   const messageInputRef = useRef(null);
 
@@ -126,16 +222,17 @@ function App() {
   const [timerMinutes, setTimerMinutes] = useState(0);
   const [timerRemaining, setTimerRemaining] = useState(0);
   const [selectedCategory, setSelectedCategory] = useState('All');
-const [favoriteSounds, setFavoriteSounds] = useState(() => {
-  try {
-    return JSON.parse(localStorage.getItem('blueFavoriteSounds')) || [];
-  } catch {
-    return [];
-  }
-});
+  const [favoriteSounds, setFavoriteSounds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('blueFavoriteSounds')) || [];
+    } catch {
+      return [];
+    }
+  });
 
-const categories = ['All', 'Nature', 'Rain', 'Water', 'Music', 'Favourites'];
-
+  const categories = ['All', 'Nature', 'Rain', 'Water', 'Music', 'Favourites'];
+  
+   
   // BLUE BLINKING
   useEffect(() => {
     let blinkTimer;
@@ -214,209 +311,344 @@ const categories = ['All', 'Nature', 'Rain', 'Water', 'Music', 'Favourites'];
     }
   }, [messages, typing, screen]);
 
-  // CHAT REPLIES
-  
-function getBlueReply(userMessage, selectedMode) {
-  const text = userMessage.toLowerCase().trim();
+  // CHAT REPLIES (offline backup replies, not used while the server is working)
+  function getBlueReply(userMessage, selectedMode) {
+    const text = userMessage.toLowerCase().trim();
 
-  // Pick a natural variation so Blue doesn't repeat itself.
-  function chooseReply(replies) {
-    return replies[Math.floor(Math.random() * replies.length)];
-  }
+    // Pick a natural variation so Blue doesn't repeat itself.
+    function chooseReply(replies) {
+      return replies[Math.floor(Math.random() * replies.length)];
+    }
 
-  // JUST LISTEN MODE: short, gentle acknowledgements.
-  if (selectedMode === 'listen') {
-    if (/\b(happy|excited|joyful|proud|good news)\b/.test(text)) {
+    // JUST LISTEN MODE: short, gentle acknowledgements.
+    if (selectedMode === 'listen') {
+      if (/\b(happy|excited|joyful|proud|good news)\b/.test(text)) {
+        return chooseReply([
+          "A little happiness! I'm glad you shared it with me. 💙",
+          "That sounds lovely. I'm listening.",
+          "Hehe, that's a nice thing to hear. Tell me more, if you want."
+        ]);
+      }
+
+      if (/\b(sad|lonely|alone|heartbroken|miss someone)\b/.test(text)) {
+        return chooseReply([
+          "That sounds heavy. I'm here to listen. 💙",
+          "Oh, that's a difficult feeling. Take your time.",
+          "You can let it all out. I'm listening."
+        ]);
+      }
+
       return chooseReply([
-        "A little happiness! I'm glad you shared it with me. 💙",
-        "That sounds lovely. I'm listening.",
-        "Hehe, that's a nice thing to hear. Tell me more, if you want."
+        "I'm right here. Take your time. 💙",
+        "Mhm... I'm listening.",
+        "No rush. You can tell me whatever you feel like.",
+        "I'm all ears. Well... all tentacles! 🐙"
       ]);
     }
 
-    if (/\b(sad|lonely|alone|heartbroken|miss someone)\b/.test(text)) {
+    // VENT MODE: acknowledge feelings without jumping into advice.
+
+    if (/\b(hello|hi|hey|hii|good morning|good evening)\b/.test(text)) {
       return chooseReply([
-        "That sounds heavy. I'm here to listen. 💙",
-        "Oh, that's a difficult feeling. Take your time.",
-        "You can let it all out. I'm listening."
+        "Hehe, hii! 💙 How are you feeling today?",
+        "Heyyy! Blue is here. What's happening?",
+        "Hiii! It's nice to see you here. 🐙"
       ]);
     }
 
+    if (/\b(sad|lonely|alone|heartbroken|miss someone|crying|upset)\b/.test(text)) {
+      return chooseReply([
+        "That sounds like a lot to carry. Would you like to tell me more?",
+        "Ohh... I wish things felt a little lighter right now. I'm listening. 💙",
+        "Sometimes feelings are difficult to put into words. You can take your time."
+      ]);
+    }
+
+    if (/\b(anxious|anxiety|worried|nervous|scared|afraid|overthinking)\b/.test(text)) {
+      return chooseReply([
+        "Sounds like your mind has been quite busy. Want to tell me what's going on?",
+        "That sounds unsettling. I'm here to listen, one thought at a time. 💙",
+        "It's okay if everything feels a little tangled right now."
+      ]);
+    }
+
+    if (/\b(angry|mad|frustrated|annoyed|irritated)\b/.test(text)) {
+      return chooseReply([
+        "Oof, something has really gotten under your skin, hasn't it?",
+        "That sounds frustrating. What happened?",
+        "You don't have to hide that feeling here. I'm listening."
+      ]);
+    }
+
+    if (/\b(happy|excited|joyful|proud|good news|wonderful)\b/.test(text)) {
+      return chooseReply([
+        "Awww! That's lovely! Tell me more! ✨",
+        "Hehe, I like hearing about your happy moments. 💙",
+        "That sounds wonderful. What made you feel this way?"
+      ]);
+    }
+
+    if (/\b(tired|exhausted|sleepy|drained|burnt out|burned out)\b/.test(text)) {
+      return chooseReply([
+        "Sounds like you've had a long day. You can slow down here.",
+        "Aww, that sounds exhausting. I'm happy to keep you company for a bit.",
+        "Maybe this can be your little pause in the day. 💙"
+      ]);
+    }
+
+    if (/\b(nothing|don't know|dont know|not sure|no idea)\b/.test(text)) {
+      return chooseReply([
+        "That's okay. You don't need to have the right words.",
+        "We don't have to talk about anything in particular. 💙",
+        "Mhm... we can just have a quiet little moment."
+      ]);
+    }
+
+    if (/\b(thank you|thanks|thx)\b/.test(text)) {
+      return chooseReply([
+        "You're welcome! Sending you a tiny Blue hug. 🐙💙",
+        "Aww, anytime. I'm glad you stopped by.",
+        "Hehe, that's what little buddies are for!"
+      ]);
+    }
+
+    if (/\b(love you|i love blue)\b/.test(text)) {
+      return chooseReply([
+        "Awww, that's so sweet! Sending a big squishy hug. 💙",
+        "Hehe! Blue is sending you a little wave. 🐙",
+        "That's very kind of you. I'm happy to be your little buddy."
+      ]);
+    }
+
+    // General response when Blue doesn't recognise the topic.
     return chooseReply([
-      "I'm right here. Take your time. 💙",
-      "Mhm... I'm listening.",
-      "No rush. You can tell me whatever you feel like.",
-      "I'm all ears. Well... all tentacles! 🐙"
+      "I'm listening. Would you like to tell me a little more? 💙",
+      "Mhm... tell me more, if you feel like it.",
+      "I'm here with my tiny tentacles ready to listen. 🐙",
+      "I might not have the perfect words, but I'm listening.",
+      "And what happened next?"
     ]);
   }
 
-  // VENT MODE: acknowledge feelings without jumping into advice.
+  // =====================================
+  // VOICE NOTES
+  // =====================================
 
-  if (/\b(hello|hi|hey|hii|good morning|good evening)\b/.test(text)) {
-    return chooseReply([
-      "Hehe, hii! 💙 How are you feeling today?",
-      "Heyyy! Blue is here. What's happening?",
-      "Hiii! It's nice to see you here. 🐙"
-    ]);
+  function getRecordingExtension(mimeType = '') {
+    if (mimeType.includes('mp4')) return 'mp4'; // Safari / iPhone
+    if (mimeType.includes('ogg')) return 'ogg';
+    if (mimeType.includes('wav')) return 'wav';
+    return 'webm'; // Chrome / Edge / Firefox
   }
 
-  if (/\b(sad|lonely|alone|heartbroken|miss someone|crying|upset)\b/.test(text)) {
-    return chooseReply([
-      "That sounds like a lot to carry. Would you like to tell me more?",
-      "Ohh... I wish things felt a little lighter right now. I'm listening. 💙",
-      "Sometimes feelings are difficult to put into words. You can take your time."
-    ]);
+  async function transcribeRecording(blob) {
+    setIsTranscribing(true);
+    setVoiceNotice('');
+
+    try {
+      const formData = new FormData();
+
+      formData.append(
+        'audio',
+        blob,
+        `recording.${getRecordingExtension(blob.type)}`
+      );
+
+      const response = await fetch('/api/transcribe', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Transcription failed.');
+      }
+
+      const text = (data.text || '').trim();
+
+      if (!text) {
+        setVoiceNotice("Hmm, I couldn't hear anything that time. Want to try again? 💙");
+        return;
+      }
+
+      // Add to whatever is already typed, so nothing gets overwritten
+      setMessage(previous =>
+        previous.trim() ? `${previous.trim()} ${text}` : text
+      );
+
+      setTimeout(() => messageInputRef.current?.focus(), 0);
+    } catch (error) {
+      console.error('Transcription error:', error);
+      setVoiceNotice("I couldn't catch that. Could you try once more? 💙");
+    } finally {
+      setIsTranscribing(false);
+    }
   }
 
-  if (/\b(anxious|anxiety|worried|nervous|scared|afraid|overthinking)\b/.test(text)) {
-    return chooseReply([
-      "Sounds like your mind has been quite busy. Want to tell me what's going on?",
-      "That sounds unsettling. I'm here to listen, one thought at a time. 💙",
-      "It's okay if everything feels a little tangled right now."
-    ]);
+  async function startRecording() {
+    setVoiceNotice('');
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+      audioChunksRef.current = [];
+
+      const recorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = event => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        stream.getTracks().forEach(track => track.stop());
+
+        const blob = new Blob(audioChunksRef.current, {
+          type: recorder.mimeType || 'audio/webm',
+        });
+
+        // Ignore accidental taps (almost no audio)
+        if (blob.size < 1500) {
+          setVoiceNotice("That was very short. Tap the mic and try again whenever you're ready. 💙");
+          return;
+        }
+
+        transcribeRecording(blob);
+      };
+
+      recorder.start();
+      setIsRecording(true);
+    } catch (error) {
+      console.error('Microphone error:', error);
+      setVoiceNotice('Blue needs microphone permission to listen. 🎙️');
+    }
   }
 
-  if (/\b(angry|mad|frustrated|annoyed|irritated)\b/.test(text)) {
-    return chooseReply([
-      "Oof, something has really gotten under your skin, hasn't it?",
-      "That sounds frustrating. What happened?",
-      "You don't have to hide that feeling here. I'm listening."
-    ]);
+  function stopRecording() {
+    if (mediaRecorderRef.current?.state === 'recording') {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+    }
   }
 
-  if (/\b(happy|excited|joyful|proud|good news|wonderful)\b/.test(text)) {
-    return chooseReply([
-      "Awww! That's lovely! Tell me more! ✨",
-      "Hehe, I like hearing about your happy moments. 💙",
-      "That sounds wonderful. What made you feel this way?"
-    ]);
+  // =====================================
+  // SENDING A MESSAGE
+  // =====================================
+
+  async function handleSend() {
+    const trimmedMessage = message.trim();
+
+    if (!trimmedMessage || typing) return;
+
+    const currentMessage = trimmedMessage;
+    const currentMode = mode;
+    const thinkingStartedAt = Date.now();
+
+    const updatedMessages = [
+      ...messages,
+      { sender: 'user', text: currentMessage },
+    ];
+
+    // Show the user's message immediately.
+    setMessages(updatedMessages);
+    setMessage('');
+    setTimeout(() => {
+      messageInputRef.current?.focus();
+    }, 0);
+    setTyping(true);
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messages: updatedMessages,
+          mode: currentMode,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Blue could not respond.');
+      }
+
+      if (!data.reply) {
+        throw new Error('Blue returned an empty response.');
+      }
+
+      // Keep Blue thinking for at least 1 second.
+      const elapsed = Date.now() - thinkingStartedAt;
+      const remainingDelay = Math.max(0, 1000 - elapsed);
+
+      if (remainingDelay > 0) {
+        await new Promise(resolve => setTimeout(resolve, remainingDelay));
+      }
+
+      // Show Blue's reply.
+      setMessages(previous => [
+        ...previous,
+        { sender: 'blue', text: data.reply },
+      ]);
+
+      setCelebrating(true);
+
+      setTimeout(() => {
+        setCelebrating(false);
+      }, 1600);
+    } catch (error) {
+      console.error('Chat error:', error);
+
+      setMessages(previous => [
+        ...previous,
+        {
+          sender: 'blue',
+          text: "Oh! I couldn't connect just now. Could you try sending that again? 💙",
+        },
+      ]);
+    } finally {
+      setTyping(false);
+    }
   }
 
-  if (/\b(tired|exhausted|sleepy|drained|burnt out|burned out)\b/.test(text)) {
-    return chooseReply([
-      "Sounds like you've had a long day. You can slow down here.",
-      "Aww, that sounds exhausting. I'm happy to keep you company for a bit.",
-      "Maybe this can be your little pause in the day. 💙"
-    ]);
-  }
+  // SAVE A MOOD CHECK-IN AND GROW A FLOWER
+  function saveMoodToGarden() {
+    if (!selectedFeeling) return;
 
-  if (/\b(nothing|don't know|dont know|not sure|no idea)\b/.test(text)) {
-    return chooseReply([
-      "That's okay. You don't need to have the right words.",
-      "We don't have to talk about anything in particular. 💙",
-      "Mhm... we can just have a quiet little moment."
-    ]);
-  }
+    const flowerByMood = {
+      Happy: '🌻',
+      Calm: '🌼',
+      Sad: '🪻',
+      Anxious: '🌷',
+      Frustrated: '🌺',
+      Tired: '🌸',
+      'Not sure': '🍀',
+    };
 
-  if (/\b(thank you|thanks|thx)\b/.test(text)) {
-    return chooseReply([
-      "You're welcome! Sending you a tiny Blue hug. 🐙💙",
-      "Aww, anytime. I'm glad you stopped by.",
-      "Hehe, that's what little buddies are for!"
-    ]);
-  }
+    const newEntry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      mood: selectedFeeling,
+      flower: flowerByMood[selectedFeeling] || '🌷',
+      date: new Date().toISOString(),
+    };
 
-  if (/\b(love you|i love blue)\b/.test(text)) {
-    return chooseReply([
-      "Awww, that's so sweet! Sending a big squishy hug. 💙",
-      "Hehe! Blue is sending you a little wave. 🐙",
-      "That's very kind of you. I'm happy to be your little buddy."
-    ]);
-  }
-
-  // General response when Blue doesn't recognise the topic.
-  return chooseReply([
-    "I'm listening. Would you like to tell me a little more? 💙",
-    "Mhm... tell me more, if you feel like it.",
-    "I'm here with my tiny tentacles ready to listen. 🐙",
-    "I might not have the perfect words, but I'm listening.",
-    "And what happened next?"
-  ]);
-}
-
-
-  
-
-async function handleSend() {
-  const trimmedMessage = message.trim();
-
-  if (!trimmedMessage || typing) return;
-
-  const currentMessage = trimmedMessage;
-  const currentMode = mode;
-  const thinkingStartedAt = Date.now();
-
-  const updatedMessages = [
-    ...messages,
-    { sender: 'user', text: currentMessage },
-  ];
-
-  // Show the user's message immediately.
-  setMessages(updatedMessages);
-  setMessage('');
-  setTimeout(() => {
-    messageInputRef.current?.focus();
-  }, 0);
-  setTyping(true);
-
-  try {
-    const response = await fetch('/api/chat', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        messages: updatedMessages,
-        mode: currentMode,
-      }),
+    setGardenEntries(previous => {
+      const updated = [...previous, newEntry];
+      try {
+        localStorage.setItem('blueMoodGarden', JSON.stringify(updated));
+      } catch (error) {
+        console.warn('Could not save Mood Garden:', error);
+      }
+      return updated;
     });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || 'Blue could not respond.');
-    }
-
-    if (!data.reply) {
-      throw new Error('Blue returned an empty response.');
-    }
-
-    // Keep Blue thinking for at least 1 second.
-    const elapsed = Date.now() - thinkingStartedAt;
-    const remainingDelay = Math.max(0, 1000 - elapsed);
-
-    if (remainingDelay > 0) {
-      await new Promise(resolve => setTimeout(resolve, remainingDelay));
-    }
-
-    // Show Blue's reply.
-    setMessages(previous => [
-      ...previous,
-      { sender: 'blue', text: data.reply },
-    ]);
-
-    setCelebrating(true);
-
-    setTimeout(() => {
-      setCelebrating(false);
-    }, 1600);
-
-  } catch (error) {
-    console.error('Chat error:', error);
-
-    setMessages(previous => [
-      ...previous,
-      {
-        sender: 'blue',
-        text: "Oh! I couldn't connect just now. Could you try sending that again? 💙",
-      },
-    ]);
-
-  } finally {
-    setTyping(false);
+    openScreen('garden');
   }
-}
-
 
   // NAVIGATION
   function openScreen(nextScreen) {
@@ -578,24 +810,30 @@ async function handleSend() {
 
     return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
   }
+
   function toggleFavorite(id) {
     setFavoriteSounds(previous => {
       const updated = previous.includes(id)
         ? previous.filter(item => item !== id)
         : [...previous, id];
-  
-      localStorage.setItem('blueFavoriteSounds', JSON.stringify(updated));
+
+      try {
+        localStorage.setItem('blueFavoriteSounds', JSON.stringify(updated));
+      } catch (error) {
+        console.warn('Could not save favourites:', error);
+      }
+
       return updated;
     });
   }
-  
+
   const filteredSounds = soundLibrary.filter(sound => {
     if (selectedCategory === 'All') return true;
-  
+
     if (selectedCategory === 'Favourites') {
       return favoriteSounds.includes(sound.id);
     }
-  
+
     return sound.category === selectedCategory;
   });
 
@@ -638,7 +876,9 @@ async function handleSend() {
             </div>
           </div>
 
-          <div className="topbar-note">♡ A little space for you</div>
+          <div className="header-affirmation">
+            <Affirmation />
+          </div>
         </header>
 
         <section className="home-hero">
@@ -663,9 +903,11 @@ async function handleSend() {
         </section>
 
         <div className="blue-in-town">
-          <BlueMascot
+        <BlueCompanion
             isBlinking={isBlinking}
             className="town-mascot"
+            speech={getTimeGreeting()}
+            altSpeech="You don't have to be happy to be here. I'm just happy you're here."
           />
         </div>
 
@@ -706,16 +948,7 @@ async function handleSend() {
             <span className="option-arrow">→</span>
           </button>
         </section>
-
-        <section className="little-note">
-          <span className="note-icon">☁</span>
-          <p>
-            You don't have to be happy to be here.
-            <br />
-            <strong>I'm just happy you're here.</strong>
-          </p>
-        </section>
-
+        
         <footer>
           Made with a little love <span>♡</span>
         </footer>
@@ -723,10 +956,6 @@ async function handleSend() {
     );
   }
 
-  // =====================================
-  // TALK TO BLUE
-  // =====================================
- 
   // =====================================
   // TALK TO BLUE
   // =====================================
@@ -744,7 +973,7 @@ async function handleSend() {
                   ? 'is-happy'
                   : typing
                     ? 'is-responding'
-                    : message.trim()
+                    : isRecording || message.trim()
                       ? 'is-listening'
                       : 'is-idle'
               }`}
@@ -823,19 +1052,37 @@ async function handleSend() {
                   handleSend();
                 }
               }}
-              placeholder="Write whatever you're feeling..."
+              placeholder={
+                isRecording
+                  ? "Blue is listening... tap stop when you're done"
+                  : isTranscribing
+                    ? 'Blue is writing down what you said...'
+                    : "Write whatever you're feeling..."
+              }
               autoComplete="off"
             />
+
+            <button
+              className={`send-button mic-button ${isRecording ? 'recording' : ''}`}
+              onClick={isRecording ? stopRecording : startRecording}
+              disabled={typing || isTranscribing}
+              title={isRecording ? 'Stop recording' : 'Record a voice note'}
+              aria-label={isRecording ? 'Stop recording' : 'Record a voice note'}
+            >
+              {isTranscribing ? '✨' : isRecording ? '⏹ Stop' : '🎙️'}
+            </button>
 
             <button
               className="send-button"
               onMouseDown={event => event.preventDefault()}
               onClick={handleSend}
-              disabled={!message.trim() || typing}
+              disabled={!message.trim() || typing || isRecording || isTranscribing}
             >
               Send ↑
             </button>
           </div>
+
+          {voiceNotice && <p className="voice-notice">{voiceNotice}</p>}
 
           <p className="chat-footer">
             No pressure. No judgement. Just a little space for you. 💙
@@ -844,7 +1091,6 @@ async function handleSend() {
       </main>
     );
   }
-
 
   // =====================================
   // MOOD CHECK-IN
@@ -858,6 +1104,7 @@ async function handleSend() {
           <BlueMascot
             isBlinking={isBlinking}
             className="feature-mascot"
+            mood={selectedFeeling}
           />
 
           <span className="eyebrow">A MOMENT FOR YOURSELF</span>
@@ -890,6 +1137,20 @@ async function handleSend() {
 
               <button
                 className="primary-button"
+                onClick={saveMoodToGarden}
+              >
+                🌷 Grow a flower in my garden
+              </button>
+
+              <button
+                className="text-button"
+                onClick={() => openScreen('garden')}
+              >
+                Visit my garden →
+              </button>
+
+              <button
+                className="primary-button"
                 onClick={() => openScreen('chat')}
               >
                 Spend a moment with Blue →
@@ -906,11 +1167,168 @@ async function handleSend() {
   }
 
   // =====================================
+  // MOOD GARDEN — THE GROWING MEADOW
+  // =====================================
+  if (screen === 'garden') {
+    const sortedEntries = [...gardenEntries].reverse();
+
+    return (
+      <main className="blue-app inner-screen">
+        <Header />
+
+        <section className="feature-content">
+          <BlueMascot
+            isBlinking={isBlinking}
+            className="feature-mascot"
+          />
+
+          <span className="eyebrow">A LITTLE MEADOW OF YOUR MOMENTS</span>
+          <h1>Your Mood Garden 🌷</h1>
+          <p>
+            Every time you check in with yourself, a little flower grows.
+            Your feelings all belong here.
+          </p>
+
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '760px',
+              minHeight: '230px',
+              margin: '24px auto',
+              padding: '24px 18px',
+              borderRadius: '28px',
+              background: 'linear-gradient(180deg, #e9f5ff 0%, #f2f8e8 58%, #dcefd4 100%)',
+              border: '1px solid rgba(126, 167, 133, 0.25)',
+              boxSizing: 'border-box',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'flex-end',
+              alignItems: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'center',
+                alignItems: 'flex-end',
+                gap: '10px',
+                minHeight: '145px',
+                width: '100%',
+              }}
+              aria-label={`${gardenEntries.length} flowers grown`}
+            >
+              {gardenEntries.length === 0 ? (
+                <div style={{ textAlign: 'center', color: '#54745c' }}>
+                  <div style={{ fontSize: '48px' }}>🌱</div>
+                  <p>Your first flower is waiting to grow.</p>
+                </div>
+              ) : (
+                gardenEntries.map((entry, index) => (
+                  <span
+                    key={entry.id || index}
+                    title={`${entry.mood} — ${new Date(entry.date).toLocaleDateString()}`}
+                    style={{
+                      fontSize: `${Math.min(42 + (index % 3) * 8, 58)}px`,
+                      lineHeight: 1.2,
+                      transform: `rotate(${(index % 5 - 2) * 4}deg)`,
+                      animation: 'moodFlowerGrow 650ms ease-out both',
+                    }}
+                  >
+                    {entry.flower || '🌷'}
+                  </span>
+                ))
+              )}
+            </div>
+
+            <div
+              style={{
+                width: '100%',
+                height: '14px',
+                marginTop: '12px',
+                borderRadius: '50%',
+                background: '#9dc58e',
+              }}
+            />
+          </div>
+
+          <h2>{gardenEntries.length} {gardenEntries.length === 1 ? 'flower' : 'flowers'} in your meadow</h2>
+          <p style={{ marginTop: '4px' }}>
+            No streaks, no pressure. Come back whenever you feel like it. 💙
+          </p>
+
+          <button
+            className="primary-button"
+            onClick={() => {
+              setSelectedFeeling('');
+              openScreen('mood');
+            }}
+          >
+            + Check in and grow another flower
+          </button>
+
+          {gardenEntries.length > 0 && (
+            <div style={{ width: '100%', maxWidth: '620px', marginTop: '28px', textAlign: 'left' }}>
+              <h2 style={{ textAlign: 'center' }}>Your little moments</h2>
+              <div style={{ display: 'grid', gap: '10px' }}>
+                {sortedEntries.map((entry, index) => (
+                  <div
+                    key={entry.id || index}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '12px 16px',
+                      borderRadius: '16px',
+                      background: 'rgba(255,255,255,0.72)',
+                      border: '1px solid rgba(126, 167, 133, 0.18)',
+                    }}
+                  >
+                    <span style={{ fontSize: '28px' }}>{entry.flower || '🌷'}</span>
+                    <div>
+                      <strong>{entry.mood}</strong>
+                      <div style={{ fontSize: '13px', opacity: 0.7 }}>
+                        {entry.date ? new Date(entry.date).toLocaleString() : 'A little moment'}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <button className="text-button" onClick={goHome}>
+            ← Back home
+          </button>
+        </section>
+
+        <style>{`
+          @keyframes moodFlowerGrow {
+            from { opacity: 0; transform: translateY(16px) scale(0.55); }
+            to { opacity: 1; }
+          }
+        `}</style>
+      </main>
+    );
+  }
+
+  // =====================================
   // CALM CORNER
   // =====================================
   if (screen === 'calm') {
     return (
-      <main className="blue-app inner-screen">
+      <main className="blue-app inner-screen calm-screen">
+        <video
+          className="calm-video-bg"
+          src="/calm-background.mp4"
+          autoPlay
+          muted
+          loop
+          playsInline
+        />
+        <div className="calm-video-overlay" />
+
         <Header />
 
         <section className="feature-content calm-content">
@@ -942,11 +1360,40 @@ async function handleSend() {
 
             <button
               className="calm-card"
+              onClick={() => {
+                setEftStep(0);
+                openScreen('eft');
+              }}
+            >
+              <span>🤲</span>
+              <strong>EFT Tapping</strong>
+              <small>A gentle self-soothing exercise</small>
+            </button>
+
+            <button
+              className="calm-card"
               onClick={() => openScreen('quiet')}
             >
               <span>🌙</span>
               <strong>Quiet Time</strong>
               <small>A moment without words</small>
+            </button>
+            <button
+              className="calm-card"
+              onClick={() => openScreen('art')}
+            >
+              <span>🎨</span>
+              <strong>Art Corner</strong>
+              <small>Doodle or watch the sand fall</small>
+            </button>
+
+            <button
+              className="calm-card"
+              onClick={() => openScreen('play')}
+            >
+              <span>🫧</span>
+              <strong>Play Corner</strong>
+              <small>Pop worries or play gently</small>
             </button>
           </div>
 
@@ -978,12 +1425,126 @@ async function handleSend() {
   }
 
   // =====================================
+  // EFT TAPPING
+  // =====================================
+  if (screen === 'eft') {
+    const finished = eftStep >= eftSteps.length;
+    const step = eftSteps[eftStep];
+
+    return (
+      <main className="blue-app inner-screen has-ambient">
+        <AmbientBackground />
+        <Header />
+
+        <section className="feature-content">
+          <span className="eyebrow">A GENTLE MOMENT WITH BLUE</span>
+
+          <h1>EFT Tapping</h1>
+
+          {finished ? (
+            <>
+              <div className="grounding-number">💙</div>
+
+              <h2>You've completed your little pause.</h2>
+
+              <p>
+                Take a moment to notice how you feel.
+                You don't need to feel completely different.
+                Whatever you're feeling is okay.
+              </p>
+
+              <p className="gentle-note">
+                This exercise is optional. It may feel relaxing for some
+                people, but it is not a substitute for professional care.
+              </p>
+
+              <button
+                className="primary-button"
+                onClick={() => {
+                  setEftStep(0);
+                  openScreen('calm');
+                }}
+              >
+                Back to Calm Corner
+              </button>
+
+              <button
+                className="text-button"
+                onClick={() => setEftStep(0)}
+              >
+                Try again
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="eft-gif-container">
+                <img
+                  src={step.gif}
+                  alt={`Demonstration of ${step.point} tapping`}
+                  className="eft-gif"
+                />
+              </div>
+
+              <h2>{step.title}</h2>
+
+              <p>
+                <strong>{step.point}</strong>
+              </p>
+
+              <p>{step.instruction}</p>
+
+              <p className="gentle-note">
+                Tap gently and at your own pace. You can skip any point,
+                pause, or stop whenever you want.
+              </p>
+
+              <div className="eft-progress">
+                Step {eftStep + 1} of {eftSteps.length}
+              </div>
+
+              <div className="eft-buttons">
+                <button
+                  className="text-button"
+                  disabled={eftStep === 0}
+                  onClick={() => setEftStep(eftStep - 1)}
+                >
+                  ← Previous
+                </button>
+
+                <button
+                  className="primary-button"
+                  onClick={() => setEftStep(eftStep + 1)}
+                >
+                  {eftStep === eftSteps.length - 1
+                    ? 'Finish exercise'
+                    : 'Next point →'}
+                </button>
+              </div>
+
+              <button
+                className="text-button"
+                onClick={() => {
+                  setEftStep(0);
+                  openScreen('calm');
+                }}
+              >
+                Stop exercise
+              </button>
+            </>
+          )}
+        </section>
+      </main>
+    );
+  }
+
+  // =====================================
   // BREATHING
   // =====================================
   if (screen === 'breathing') {
     return (
-      <main className="blue-app inner-screen">
-        <Header />
+      <main className="blue-app inner-screen has-ambient">
+      <AmbientBackground />
+      <Header />
 
         <section className="feature-content">
           <span className="eyebrow">SLOW DOWN A LITTLE</span>
@@ -992,7 +1553,12 @@ async function handleSend() {
             Follow the gentle rhythm if it feels comfortable.
             You can stop whenever you like.
           </p>
-
+          <BlueCompanion
+            isBlinking={isBlinking}
+            className="breathing-blue"
+            breathingMode={true}
+            breathing={breathing}
+          />
           <div
             className={`breathing-circle ${
               breathing ? 'breathing-active' : ''
@@ -1035,7 +1601,8 @@ async function handleSend() {
     const finished = groundingStep >= groundingSteps.length;
 
     return (
-      <main className="blue-app inner-screen">
+      <main className="blue-app inner-screen has-ambient">
+        <AmbientBackground />
         <Header />
 
         <section className="feature-content">
@@ -1098,7 +1665,17 @@ async function handleSend() {
   // =====================================
   if (screen === 'quiet') {
     return (
-      <main className="blue-app inner-screen quiet-screen">
+      <main className="blue-app inner-screen quiet-screen quiet-video-screen">
+        <video
+          className="calm-video-bg"
+          src="/calm-background.mp4"
+          autoPlay
+          muted
+          loop
+          playsInline
+        />
+        <div className="quiet-video-overlay" />
+
         <Header />
 
         <section className="feature-content sanctuary-content">
@@ -1120,78 +1697,78 @@ async function handleSend() {
           </div>
 
           <div className="sound-library">
-  <div className="sound-section-heading">
-    <div>
-      <h2>Explore sounds</h2>
-      <p>Choose one or mix a few together.</p>
-    </div>
+            <div className="sound-section-heading">
+              <div>
+                <h2>Explore sounds</h2>
+                <p>Choose one or mix a few together.</p>
+              </div>
 
-    <span className="sound-count">
-      {activeSounds.length} selected
-    </span>
-  </div>
-
-  <div className="sound-categories">
-    {categories.map(category => (
-      <button
-        key={category}
-        className={`category-chip ${
-          selectedCategory === category ? 'category-chip-active' : ''
-        }`}
-        onClick={() => setSelectedCategory(category)}
-      >
-        {category === 'Favourites' ? '♡ ' : ''}
-        {category}
-      </button>
-    ))}
-  </div>
-
-  <div className="sound-grid">
-    {filteredSounds.length === 0 ? (
-      <div className="no-favorites">
-        <span>♡</span>
-        <p>No favourites yet. Tap the heart on a sound to save it.</p>
-      </div>
-    ) : (
-      filteredSounds.map(sound => {
-        const selected = activeSounds.includes(sound.id);
-        const favorite = favoriteSounds.includes(sound.id);
-
-        return (
-          <div
-            key={sound.id}
-            className={`sound-card ${
-              selected ? 'sound-card-active' : ''
-            }`}
-          >
-            <button
-              className="favorite-button"
-              onClick={() => toggleFavorite(sound.id)}
-              aria-label={favorite ? 'Remove favourite' : 'Add favourite'}
-            >
-              {favorite ? '♥' : '♡'}
-            </button>
-
-            <button
-              className="sound-card-main"
-              onClick={() => toggleSound(sound)}
-              aria-pressed={selected}
-            >
-              <span className="sound-card-emoji">{sound.emoji}</span>
-              <span className="sound-card-name">{sound.name}</span>
-              <span className="sound-card-description">
-                {sound.description}
+              <span className="sound-count">
+                {activeSounds.length} selected
               </span>
-              <span className="sound-card-action">
-                {selected ? '✓ Added' : '+ Add sound'}
-              </span>
-            </button>
+            </div>
+
+            <div className="sound-categories">
+              {categories.map(category => (
+                <button
+                  key={category}
+                  className={`category-chip ${
+                    selectedCategory === category ? 'category-chip-active' : ''
+                  }`}
+                  onClick={() => setSelectedCategory(category)}
+                >
+                  {category === 'Favourites' ? '♡ ' : ''}
+                  {category}
+                </button>
+              ))}
+            </div>
+
+            <div className="sound-grid">
+              {filteredSounds.length === 0 ? (
+                <div className="no-favorites">
+                  <span>♡</span>
+                  <p>No favourites yet. Tap the heart on a sound to save it.</p>
+                </div>
+              ) : (
+                filteredSounds.map(sound => {
+                  const selected = activeSounds.includes(sound.id);
+                  const favorite = favoriteSounds.includes(sound.id);
+
+                  return (
+                    <div
+                      key={sound.id}
+                      className={`sound-card ${
+                        selected ? 'sound-card-active' : ''
+                      }`}
+                    >
+                      <button
+                        className="favorite-button"
+                        onClick={() => toggleFavorite(sound.id)}
+                        aria-label={favorite ? 'Remove favourite' : 'Add favourite'}
+                      >
+                        {favorite ? '♥' : '♡'}
+                      </button>
+
+                      <button
+                        className="sound-card-main"
+                        onClick={() => toggleSound(sound)}
+                        aria-pressed={selected}
+                      >
+                        <span className="sound-card-emoji">{sound.emoji}</span>
+                        <span className="sound-card-name">{sound.name}</span>
+                        <span className="sound-card-description">
+                          {sound.description}
+                        </span>
+                        <span className="sound-card-action">
+                          {selected ? '✓ Added' : '+ Add sound'}
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
-        );
-      })
-    )}
-  </div>
-</div>
 
           {/* AUDIO ELEMENTS */}
           <div className="hidden-audio">
@@ -1356,8 +1933,16 @@ async function handleSend() {
       </main>
     );
   }
+  if (screen === 'art') {
+    return <ArtCorner onBack={() => openScreen('calm')} />;
+  }
+
+  if (screen === 'play') {
+    return <PlayCorner onBack={() => openScreen('calm')} />;
+  }
 
   return null;
 }
+
 
 export default App;
