@@ -5,6 +5,8 @@ import PlayCorner from './PlayCorner';
 import Affirmation from './Affirmations';
 import BlueCompanion, { getTimeGreeting } from './BlueCompanion';
 import AmbientBackground from './AmbientBackground';
+import useBackgroundTone from './BackgroundTone';
+import { CreditsFooter, SoundCredits } from './Credits';
 const CALM_AMBIENT_SCREENS = ['breathing', 'grounding', 'eft', 'art', 'play'];
 
 function BlueMascot({ className = '', isBlinking = false }) {
@@ -231,6 +233,9 @@ function App() {
   });
 
   const categories = ['All', 'Nature', 'Rain', 'Water', 'Music', 'Favourites'];
+      // The tone pauses while music is playing in Quiet Time
+  const musicPlaying = screen === 'quiet' && isPlaying && activeSounds.length > 0;
+  useBackgroundTone(musicPlaying);
   
    
   // BLUE BLINKING
@@ -949,9 +954,7 @@ function App() {
           </button>
         </section>
         
-        <footer>
-          Made with a little love <span>♡</span>
-        </footer>
+        <CreditsFooter />
       </main>
     );
   }
@@ -1770,6 +1773,7 @@ function App() {
             </div>
           </div>
 
+          <SoundCredits activeIds={activeSounds} />
           {/* AUDIO ELEMENTS */}
           <div className="hidden-audio">
             {soundLibrary.map(sound => (
