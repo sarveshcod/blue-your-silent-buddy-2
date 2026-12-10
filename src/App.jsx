@@ -150,7 +150,7 @@ const soundLibrary = [
     name: 'Forest Birds',
     emoji: '🌳',
     category: 'Nature',
-    file: '/Sounds/forest-birds.wav',
+    file: '/Sounds/forest-birds.mp3',
     description: 'Birdsong in the forest',
   },
   {
@@ -158,7 +158,7 @@ const soundLibrary = [
     name: 'Heavy Rain',
     emoji: '🌧️',
     category: 'Rain',
-    file: '/Sounds/heavy-rain.wav',
+    file: '/Sounds/heavy-rain.mp3',
     description: 'Rain falling all around',
   },
   {
@@ -166,7 +166,7 @@ const soundLibrary = [
     name: 'Morning Birds',
     emoji: '🐦',
     category: 'Nature',
-    file: '/Sounds/morning-birds.wav',
+    file: '/Sounds/morning-birds.mp3',
     description: 'A peaceful morning outdoors',
   },
   {
@@ -174,7 +174,7 @@ const soundLibrary = [
     name: 'Ocean Waves',
     emoji: '🌊',
     category: 'Water',
-    file: '/Sounds/ocean-waves.wav',
+    file: '/Sounds/ocean-waves.mp3',
     description: 'Small waves reaching the shore',
   },
 ];
