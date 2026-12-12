@@ -7,6 +7,8 @@ import BlueCompanion, { getTimeGreeting } from './BlueCompanion';
 import AmbientBackground from './AmbientBackground';
 import useBackgroundTone from './BackgroundTone';
 import { CreditsFooter, SoundCredits } from './Credits';
+import TalkWithPeople from './TalkWithPeople';
+import ProfileScreen, { loadProfile } from './Profile';
 const CALM_AMBIENT_SCREENS = ['breathing', 'grounding', 'eft', 'art', 'play'];
 
 function BlueMascot({ className = '', isBlinking = false }) {
@@ -451,18 +453,14 @@ function App() {
     setVoiceNotice('');
 
     try {
-      const formData = new FormData();
-
-      formData.append(
-        'audio',
-        blob,
-        `recording.${getRecordingExtension(blob.type)}`
+      const response = await fetch(
+        `/api/transcribe?ext=${getRecordingExtension(blob.type)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': blob.type || 'audio/webm' },
+          body: blob,
+        }
       );
-
-      const response = await fetch('/api/transcribe', {
-        method: 'POST',
-        body: formData,
-      });
 
       const data = await response.json();
 
@@ -477,7 +475,6 @@ function App() {
         return;
       }
 
-      // Add to whatever is already typed, so nothing gets overwritten
       setMessage(previous =>
         previous.trim() ? `${previous.trim()} ${text}` : text
       );
@@ -952,8 +949,49 @@ function App() {
             </span>
             <span className="option-arrow">→</span>
           </button>
+          <button
+            className="home-option"
+            onClick={() => openScreen('people')}
+          >
+            <span className="option-icon">🤍</span>
+            <span className="option-title">Talk with people</span>
+            <span className="option-description">
+              Real humans, whenever you want them.
+            </span>
+            <span className="option-arrow">→</span>
+          </button>
         </section>
-        
+        {(() => {
+          const profile = loadProfile();
+
+          return (
+            <div className="home-profile">
+              {!profile && (
+                <section className="intro-card">
+                  <p>
+                    Would you like Blue to know a little about you? It stays
+                    private, on this device only.
+                  </p>
+                  <button
+                    className="primary-button"
+                    onClick={() => openScreen('profile')}
+                  >
+                    Add my details
+                  </button>
+                </section>
+              )}
+
+              {profile && (
+                <button
+                  className="text-button"
+                  onClick={() => openScreen('profile')}
+                >
+                  My details
+                </button>
+              )}
+            </div>
+          );
+        })()}
         <CreditsFooter />
       </main>
     );
@@ -1936,6 +1974,13 @@ function App() {
         </section>
       </main>
     );
+  }
+  if (screen === 'people') {
+    return <TalkWithPeople onBack={() => openScreen('home')} />;
+  }
+
+  if (screen === 'profile') {
+    return <ProfileScreen onBack={() => openScreen('home')} />;
   }
   if (screen === 'art') {
     return <ArtCorner onBack={() => openScreen('calm')} />;

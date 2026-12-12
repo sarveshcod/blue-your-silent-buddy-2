@@ -1,3 +1,5 @@
+import { CRISIS_MESSAGE, isCrisis } from '../shared/crisis.js';
+
 const BLUE_PERSONALITY = `
 You are Blue, a small, cute, gentle baby octopus who lives in a
 whimsical little world.
@@ -284,7 +286,15 @@ export default async function handler(req, res) {
     ) {
       return res.status(400).json({ error: 'The latest message must be from the user.' });
     }
-
+        // If the person may be at risk, reply with Indian helplines straight away
+        const lastText = conversation[conversation.length - 1].content;
+        if (isCrisis(lastText)) {
+          return res.status(200).json({ reply: CRISIS_MESSAGE });
+        }
+        const lastText = conversation[conversation.length - 1].content;
+        if (isCrisis(lastText)) {
+          return res.json({ reply: CRISIS_MESSAGE });
+        }
     const selectedMode = mode === 'vent' ? 'I just want to vent' : 'Just listen';
 
     const completion = await groq.chat.completions.create({
@@ -295,6 +305,7 @@ export default async function handler(req, res) {
           content: `${BLUE_PERSONALITY}\n\nCURRENT CONVERSATION MODE:\n${selectedMode}\n\nFollow this mode naturally.\nRemember: do not pressure the user to keep talking.`,
         },
         ...conversation,
+        
       ],
       temperature: 0.9,
       max_completion_tokens: 800,

@@ -3,6 +3,7 @@ import express from "express";
 import dotenv from "dotenv";
 import Groq, { toFile } from "groq-sdk";
 import multer from "multer";
+import { CRISIS_MESSAGE, isCrisis } from './shared/crisis.js';
 
 dotenv.config();
 
@@ -277,39 +278,35 @@ const upload = multer({
   },
 });
 
-app.post("/api/transcribe", upload.single("audio"), async (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({
-        error: "No audio recording was received.",
+app.post(
+  "/api/transcribe",
+  express.raw({ type: "*/*", limit: "25mb" }),
+  async (req, res) => {
+    try {
+      if (!req.body || !req.body.length) {
+        return res.status(400).json({ error: "No audio recording was received." });
+      }
+
+      const ext = String(req.query.ext || "webm").replace(/[^a-z0-9]/gi, "");
+      const audioFile = await toFile(req.body, `recording.${ext}`, {
+        type: req.headers["content-type"] || "audio/webm",
+      });
+
+      const transcription = await groq.audio.transcriptions.create({
+        file: audioFile,
+        model: "whisper-large-v3-turbo",
+        response_format: "json",
+      });
+
+      res.json({ text: transcription.text });
+    } catch (error) {
+      console.error("Blue transcription error:", error.message);
+      res.status(500).json({
+        error: "Blue couldn't transcribe the recording. Please try again.",
       });
     }
-
-    const audioFile = await toFile(
-      req.file.buffer,
-      req.file.originalname || "recording.webm",
-      {
-        type: req.file.mimetype || "audio/webm",
-      }
-    );
-
-    const transcription = await groq.audio.transcriptions.create({
-      file: audioFile,
-      model: "whisper-large-v3-turbo",
-      response_format: "json",
-    });
-
-    res.json({
-      text: transcription.text,
-    });
-  } catch (error) {
-    console.error("Blue transcription error:", error.message);
-
-    res.status(500).json({
-      error: "Blue couldn't transcribe the recording. Please try again.",
-    });
   }
-});
+);
 app.post("/api/chat", async (req, res) => {
   try {
     const { messages, mode } = req.body;
